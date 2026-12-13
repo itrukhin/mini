@@ -1,6 +1,6 @@
 {
     "name": "mini/app",
-    "description": "Modern PHP web application",
+    "description": "Modern PHP web application — content management system",
     "type": "project",
     "license": "MIT",
     "require": {

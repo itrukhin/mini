@@ -16,20 +16,5 @@
 .DS_Store
 Thumbs.db
 
-# Logs
-/storage/logs/*
-/storage/logs/*.log
-!storage/logs/.gitkeep
-
-# Cache
-/storage/framework/cache/*
-/storage/framework/sessions/*
-/storage/framework/views/*
-!storage/framework/.gitkeep
-!storage/cache/.gitkeep
-!storage/framework/.gitkeep
-!storage/sessions/.gitkeep
-!storage/views/.gitkeep
-
 # Composer
 composer.lock
