@@ -58,10 +58,25 @@ if (isset($_GET['ajax'])) {
                 break;
             }
 
+            // Полный путь к PHP
+            $php = '/opt/php84/bin/php';
+            if (!file_exists($php)) {
+                $php = 'php';
+            }
+
             $output = [];
             $returnCode = 0;
+
+            // HOME обязателен для composer
+            $home = getenv('HOME') ?: sys_get_temp_dir();
+            if (!getenv('HOME')) {
+                putenv('HOME=' . $home);
+                putenv('COMPOSER_HOME=' . $home);
+            }
+
             exec(sprintf(
-                'php %s install --no-dev --no-interaction --optimize-autoloader 2>&1',
+                '"%s" %s install --no-dev --no-interaction --optimize-autoloader 2>&1',
+                escapeshellarg($php),
                 escapeshellarg($phar)
             ), $output, $returnCode);
 
