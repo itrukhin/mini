@@ -58,34 +58,84 @@ if (isset($_GET['ajax'])) {
                 break;
             }
 
-            // Полный путь к PHP
-            $php = '/opt/php84/bin/php';
-            if (!file_exists($php)) {
-                $php = 'php';
+            // Ищем PHP через scandir (без shell)
+            $php = null;
+
+            // ISPManager: /home/{user}/php-bin-isp-phpXX/php
+            if (is_dir('/home')) {
+                $users = scandir('/home');
+                foreach ($users as $user) {
+                    if ($user[0] === '.') continue;
+                    $versions = [
+                        '/home/' . $user . '/php-bin-isp-php84/php',
+                        '/home/' . $user . '/php-bin-isp-php82/php',
+                        '/home/' . $user . '/php-bin-isp-php81/php',
+                        '/home/' . $user . '/php-bin-isp-php74/php',
+                    ];
+                    foreach ($versions as $v) {
+                        if (file_exists($v)) {
+                            $php = $v;
+                            break 2;
+                        }
+                    }
+                }
+            }
+
+            // Fallback: стандартные пути
+            if (!$php) {
+                $fallbacks = [
+                    '/opt/php84/bin/php',
+                    '/usr/bin/php',
+                    '/usr/local/bin/php',
+                ];
+                foreach ($fallbacks as $f) {
+                    if (file_exists($f)) {
+                        $php = $f;
+                        break;
+                    }
+                }
+            }
+
+            // Fallback: PHP_BINARY
+            if (!$php && defined('PHP_BINARY') && file_exists(PHP_BINARY)) {
+                $php = PHP_BINARY;
+            }
+
+            if (!$php) {
+                echo json_encode(['ok' => false, 'error' => 'PHP-интерпретатор не найден']);
+                break;
             }
 
             $output = [];
             $returnCode = 0;
 
+            // Используем proc_open вместо exec
+            $descriptors = [
+                0 => ['pipe', 'r'],
+                1 => ['pipe', 'w'],
+                2 => ['pipe', 'w'],
+            ];
+            $cmd = $php . ' ' . $phar . ' install --no-dev --no-interaction --optimize-autoloader';
             // HOME обязателен для composer
-            $home = getenv('HOME') ?: sys_get_temp_dir();
-            if (!getenv('HOME')) {
-                putenv('HOME=' . $home);
-                putenv('COMPOSER_HOME=' . $home);
-            }
+            $env = ['HOME' => sys_get_temp_dir(), 'COMPOSER_HOME' => sys_get_temp_dir()];
+            $process = proc_open($cmd, $descriptors, $pipes, null, $env);
 
-            exec(sprintf(
-                '"%s" %s install --no-dev --no-interaction --optimize-autoloader 2>&1',
-                escapeshellarg($php),
-                escapeshellarg($phar)
-            ), $output, $returnCode);
+            if (is_resource($process)) {
+                while ($line = fgets($pipes[1])) $output[] = $line;
+                if (isset($pipes[2])) {
+                    while ($line = fgets($pipes[2])) $output[] = $line;
+                }
+                fclose($pipes[1]);
+                fclose($pipes[2] ?? null);
+                $returnCode = proc_close($process);
+            }
 
             $result = implode("\n", $output);
 
             if ($returnCode !== 0) {
                 echo json_encode([
                     'ok' => false,
-                    'error' => 'Ошибка: ' . $result
+                    'error' => 'PHP: ' . htmlspecialchars($php) . '<br>Ошибка: ' . htmlspecialchars($result)
                 ]);
                 break;
             }
